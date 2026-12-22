@@ -5,6 +5,46 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 vectorizer = None
 document_matrix = None
 
+FINANCIAL_SYNONYMS = {
+    "revenue": [
+        "net sales",
+        "total net sales",
+        "sales",
+        "consolidated statements of operations"
+    ],
+    "profit": [
+        "net income",
+        "earnings",
+        "operating income"
+    ],
+    "expenses": [
+        "operating expenses",
+        "cost of sales",
+        "research and development"
+    ],
+    "assets": [
+        "total assets",
+        "current assets",
+        "property and equipment"
+    ],
+    "debt": [
+        "total liabilities",
+        "long term debt",
+        "borrowings"
+    ]
+}
+
+
+def expand_query(query):
+    expanded_terms = [query]
+    query_lower = query.lower()
+
+    for keyword, synonyms in FINANCIAL_SYNONYMS.items():
+        if keyword in query_lower:
+            expanded_terms.extend(synonyms)
+
+    return " ".join(expanded_terms)
+
 
 def retrieve(query, index, chunks, top_k=5):
     global vectorizer, document_matrix
@@ -15,14 +55,19 @@ def retrieve(query, index, chunks, top_k=5):
         vectorizer = TfidfVectorizer(
             stop_words="english",
             ngram_range=(1, 2),
-            max_features=50000
+            max_features=50000,
+            sublinear_tf=True
         )
 
         document_matrix = vectorizer.fit_transform(texts)
 
-    query_embedding = vectorizer.transform([query])
+    expanded_query = expand_query(query)
 
-    scores = (document_matrix @ query_embedding.T).toarray().flatten()
+    query_vector = vectorizer.transform([expanded_query])
+
+    scores = (
+        document_matrix @ query_vector.T
+    ).toarray().flatten()
 
     top_indices = np.argsort(scores)[::-1][:top_k]
 
