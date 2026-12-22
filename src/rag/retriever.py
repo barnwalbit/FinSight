@@ -1,9 +1,5 @@
-
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-
-vectorizer = None
-document_matrix = None
+from src.rag.vector_store import model
 
 FINANCIAL_SYNONYMS = {
     "revenue": [
@@ -47,39 +43,26 @@ def expand_query(query):
 
 
 def retrieve(query, index, chunks, top_k=5):
-    global vectorizer, document_matrix
+    query_embedding = model.encode(
+        [expand_query(query)],
+        convert_to_numpy=True,
+        normalize_embeddings=True
+    )
 
-    if vectorizer is None:
-        texts = [chunk["text"] for chunk in chunks]
-
-        vectorizer = TfidfVectorizer(
-            stop_words="english",
-            ngram_range=(1, 2),
-            max_features=50000,
-            sublinear_tf=True
-        )
-
-        document_matrix = vectorizer.fit_transform(texts)
-
-    expanded_query = expand_query(query)
-
-    query_vector = vectorizer.transform([expanded_query])
-
-    scores = (
-        document_matrix @ query_vector.T
-    ).toarray().flatten()
-
-    top_indices = np.argsort(scores)[::-1][:top_k]
+    scores, indices = index.search(
+        np.array(query_embedding, dtype="float32"),
+        top_k
+    )
 
     results = []
 
-    for idx in top_indices:
-        if scores[idx] > 0:
+    for score, idx in zip(scores[0], indices[0]):
+        if idx != -1:
             results.append({
                 "text": chunks[idx]["text"],
                 "page": chunks[idx]["page"],
                 "source": chunks[idx]["source"],
-                "score": float(scores[idx])
+                "score": float(score)
             })
 
     return results

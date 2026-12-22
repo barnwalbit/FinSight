@@ -1,8 +1,6 @@
-
 import joblib
 from pathlib import Path
 from functools import lru_cache
-
 from fastapi import FastAPI
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,11 +20,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @lru_cache(maxsize=1)
 def load_rag_data():
+    from src.rag.vector_store import create_vector_store
+
     chunks = joblib.load(
         ROOT / "data" / "processed" / "financial_chunks.pkl"
     )
 
-    return chunks
+    return create_vector_store(chunks)
 
 
 @app.get("/")
@@ -43,9 +43,9 @@ def ask_question(request: QueryRequest):
     from src.rag.retriever import retrieve
     from src.rag.llm import generate_answer
 
-    chunks = load_rag_data()
+    index, chunks = load_rag_data()
 
-    results = retrieve(request.question, None, chunks)
+    results = retrieve(request.question, index, chunks)
 
     if not results:
         return {
