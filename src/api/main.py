@@ -1,14 +1,10 @@
-import faiss
+
 import joblib
 from pathlib import Path
+from functools import lru_cache
+
 from fastapi import FastAPI
-
 from pydantic import BaseModel
-from src.rag.retriever import retrieve
-from src.rag.llm import generate_answer
-from src.prediction.risk import predict_risk
-from src.sentiment.predict import predict_sentiment
-
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="FinSight API")
@@ -23,13 +19,20 @@ app.add_middleware(
 
 ROOT = Path(__file__).resolve().parents[2]
 
-index = faiss.read_index(
-    str(ROOT / "data" / "processed" / "financial_docs.index")
-)
 
-chunks = joblib.load(
-    ROOT / "data" / "processed" / "financial_chunks.pkl"
-)
+@lru_cache(maxsize=1)
+def load_rag_data():
+    import faiss
+
+    index = faiss.read_index(
+        str(ROOT / "data" / "processed" / "financial_docs.index")
+    )
+
+    chunks = joblib.load(
+        ROOT / "data" / "processed" / "financial_chunks.pkl"
+    )
+
+    return index, chunks
 
 
 @app.get("/")
@@ -43,6 +46,11 @@ class QueryRequest(BaseModel):
 
 @app.post("/ask")
 def ask_question(request: QueryRequest):
+    from src.rag.retriever import retrieve
+    from src.rag.llm import generate_answer
+
+    index, chunks = load_rag_data()
+
     results = retrieve(request.question, index, chunks)
 
     context = "\n\n".join(
@@ -65,13 +73,17 @@ def ask_question(request: QueryRequest):
         ]
     }
 
+
 class SentimentRequest(BaseModel):
     text: str
 
 
 @app.post("/sentiment")
 def analyze_sentiment(request: SentimentRequest):
+    from src.sentiment.predict import predict_sentiment
+
     return predict_sentiment(request.text)
+
 
 class RiskRequest(BaseModel):
     features: dict[str, float]
@@ -79,4 +91,6 @@ class RiskRequest(BaseModel):
 
 @app.post("/risk")
 def analyze_risk(request: RiskRequest):
+    from src.prediction.risk import predict_risk
+
     return predict_risk(request.features)
