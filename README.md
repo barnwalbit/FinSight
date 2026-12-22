@@ -1,120 +1,88 @@
-# FinSight — AI-Powered Financial Intelligence Platform
+# FinSight
 
-FinSight is an AI-powered financial intelligence platform that combines financial document analysis, sentiment classification, and financial distress prediction in a single interface.
+**Ask questions about financial reports, gauge news sentiment, and flag potential financial distress, all in one app.**
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_FinSight-2563EB?style=for-the-badge&logo=streamlit&logoColor=white)](https://finsight-686.streamlit.app/)
+
 
 ## Features
 
-### 1. Financial Document Intelligence
-- Retrieval-Augmented Generation (RAG) pipeline for financial PDF documents.
-- Semantic search using Sentence Transformers.
-- FAISS-based vector similarity search.
-- Groq LLM integration for context-grounded answers.
-- Source document and page references.
+| Module | What it does | Built with |
+|:--|:--|:--|
+| **Document Intelligence** | Answers questions about an indexed financial report, with source references | RAG, Sentence Transformers, FAISS, Groq API |
+| **Sentiment Analysis** | Classifies a news headline as positive, negative or neutral | FinBERT, Hugging Face Transformers |
+| **Financial Risk** | Predicts financial distress from a CSV of features `x1`–`x83`, with explanations | LightGBM, scikit-learn, SHAP |
 
-### 2. Financial News Sentiment Analysis
-- Financial sentiment classification using FinBERT.
-- Predicts positive, negative, or neutral sentiment.
-- Returns prediction confidence.
+## Architecture
 
-### 3. Financial Distress Prediction
-- LightGBM-based binary classification model.
-- Handles class imbalance using `scale_pos_weight`.
-- Uses a company-wise train-test split.
-- SHAP-based feature importance analysis.
-- Validation-based classification threshold.
-
-## Tech Stack
-
-- **Language:** Python
-- **Machine Learning:** LightGBM, Scikit-learn, SHAP
-- **NLP:** FinBERT, Transformers, Sentence Transformers
-- **RAG:** FAISS, LangChain Text Splitters
-- **LLM:** Groq API
-- **Backend:** FastAPI
-- **Frontend:** Streamlit
-- **Data Processing:** Pandas, NumPy
-
-## Project Structure
-
-```text
-FinSight/
-├── app/
-│   └── streamlit.py
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── documents/
-├── models/
-├── notebooks/
-├── reports/
-├── src/
-│   ├── api/
-│   ├── prediction/
-│   ├── preprocessing/
-│   ├── rag/
-│   └── sentiment/
-├── .env.example
-├── .gitignore
-├── README.md
-├── render.yaml
-└── requirements.txt
+```mermaid
+flowchart LR
+    U([User]) --> S[Streamlit UI]
+    S --> A[FastAPI backend]
+    A --> R[RAG: Sentence Transformers + FAISS]
+    R --> G[Groq LLM]
+    A --> F[FinBERT sentiment]
+    A --> L[LightGBM + SHAP]
 ```
 
-## Setup and Installation
+**Deployment:** Google Cloud Run and Streamlit Community Cloud.
 
-### 1. Clone the repository
+## Getting Started
+
+**Prerequisites:** Python 3.13 and a Groq API key.
 
 ```bash
 git clone https://github.com/barnwalbit/FinSight.git
 cd FinSight
-```
 
-### 2. Create and activate a virtual environment
-
-```bash
 python -m venv .venv
-.venv\Scripts\activate
-```
+source .venv/bin/activate      # macOS / Linux
+# .venv\Scripts\activate       # Windows
 
-### 3. Install dependencies
-
-```bash
 pip install -r requirements.txt
+pip install -r app/requirements.txt
 ```
 
-### 4. Configure environment variables
-
-Create a `.env` file in the project root and add your Groq API key:
+Create a `.env` file in the project root:
 
 ```env
-GROQ_API_KEY=yourAPIkey
+GROQ_API_KEY=your_api_key
 ```
 
-### 5. Start the FastAPI backend
+Start the backend:
 
 ```bash
 uvicorn src.api.main:app --reload
 ```
 
-### 6. Start the Streamlit frontend
-
-Open a separate terminal and run:
+In a second terminal (with the virtual environment activated), start the frontend:
 
 ```bash
 streamlit run app/streamlit.py
 ```
 
-## Model Evaluation and Limitations
+Then open <http://localhost:8501>.
 
-- The FinBERT model was evaluated on a held-out financial news dataset. Its baseline performance indicates scope for further fine-tuning.
-- The financial distress dataset is highly imbalanced, and the held-out test set contains relatively few distressed observations.
-- The distress classification threshold was selected using validation data.
-- The current risk model is an experimental prototype, not a production-grade financial decision system.
+## Project Structure
 
-## Future Improvements
+```text
+FinSight/
+├── app/                # Streamlit frontend
+├── data/               # Raw data, processed data, documents
+├── models/             # Trained models
+├── notebooks/          # Experiments
+├── reports/            # Evaluation reports
+└── src/
+    ├── api/            # FastAPI backend
+    ├── prediction/     # Distress prediction
+    ├── preprocessing/  # Data preparation
+    ├── rag/            # Retrieval and answer generation
+    └── sentiment/      # FinBERT inference
+```
 
-- Fine-tune FinBERT on the financial news dataset.
-- Improve financial distress detection and recall.
-- Add more financial documents and document formats.
-- Improve source attribution in RAG responses.
-- Deploy the frontend and backend.
+## Roadmap
+
+- [ ] Better retrieval from financial tables
+- [ ] Fine-tuned financial sentiment model
+- [ ] Automated testing and CI/CD
+- [ ] Authentication and persistent storage
