@@ -22,17 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @lru_cache(maxsize=1)
 def load_rag_data():
-    import faiss
-
-    index = faiss.read_index(
-        str(ROOT / "data" / "processed" / "financial_docs.index")
-    )
-
     chunks = joblib.load(
         ROOT / "data" / "processed" / "financial_chunks.pkl"
     )
 
-    return index, chunks
+    return chunks
 
 
 @app.get("/")
@@ -49,9 +43,15 @@ def ask_question(request: QueryRequest):
     from src.rag.retriever import retrieve
     from src.rag.llm import generate_answer
 
-    index, chunks = load_rag_data()
+    chunks = load_rag_data()
 
-    results = retrieve(request.question, index, chunks)
+    results = retrieve(request.question, None, chunks)
+
+    if not results:
+        return {
+            "answer": "No relevant information was found in the uploaded documents.",
+            "sources": []
+        }
 
     context = "\n\n".join(
         f"Source: {r['source']}, Page: {r['page']}\n{r['text']}"
