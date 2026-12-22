@@ -7,7 +7,7 @@ import os
 API_URL = st.secrets.get(
     "API_URL",
     os.getenv("API_URL", "http://127.0.0.1:8000")
-)
+).rstrip("/")
 
 st.set_page_config(
     page_title="FinSight",
@@ -44,6 +44,7 @@ h1 {
 st.title("FinSight")
 st.markdown("#### AI-Powered Financial Intelligence Platform")
 st.caption("Document Intelligence  |  Sentiment Analysis  |  Risk Prediction")
+st.caption(f"Connected API: {API_URL}")
 
 st.divider()
 
@@ -52,6 +53,7 @@ tab1, tab2, tab3 = st.tabs([
     "Sentiment Analysis",
     "Financial Risk"
 ])
+
 
 # Document Intelligence
 
@@ -88,8 +90,11 @@ with tab1:
                                 f"- **{source['file']}** — Page {source['page']}"
                             )
 
-                except requests.exceptions.RequestException:
-                    st.error("Could not connect to the FinSight API.")
+                except requests.exceptions.RequestException as e:
+                    st.error(f"API Error: {e}")
+
+                    if e.response is not None:
+                        st.code(e.response.text)
 
         else:
             st.warning("Please enter a question.")
@@ -137,8 +142,11 @@ with tab2:
 
                         st.progress(result["confidence"] / 100)
 
-                except requests.exceptions.RequestException:
-                    st.error("Could not connect to the FinSight API.")
+                except requests.exceptions.RequestException as e:
+                    st.error(f"API Error: {e}")
+
+                    if e.response is not None:
+                        st.code(e.response.text)
 
         else:
             st.warning("Please enter some text.")
@@ -157,89 +165,96 @@ with tab3:
     )
 
     if file is not None:
-        df = pd.read_csv(file)
+        try:
+            df = pd.read_csv(file)
 
-        st.dataframe(df.head(), use_container_width=True)
+            st.dataframe(df.head(), use_container_width=True)
 
-        if st.button("Predict Risk"):
-            required_features = [
-                f"x{i}" for i in range(1, 84)
-            ]
+            if st.button("Predict Risk"):
+                required_features = [
+                    f"x{i}" for i in range(1, 84)
+                ]
 
-            if not all(col in df.columns for col in required_features):
-                st.error("CSV must contain all 83 features (x1 to x83).")
+                if not all(col in df.columns for col in required_features):
+                    st.error("CSV must contain all 83 features (x1 to x83).")
 
-            elif df.empty:
-                st.error("The uploaded CSV is empty.")
+                elif df.empty:
+                    st.error("The uploaded CSV is empty.")
 
-            elif df[required_features].isnull().any().any():
-                st.error("CSV contains missing feature values.")
+                elif df[required_features].isnull().any().any():
+                    st.error("CSV contains missing feature values.")
 
-            else:
-                try:
-                    with st.spinner("Predicting financial risk..."):
-                        results = []
+                else:
+                    try:
+                        with st.spinner("Predicting financial risk..."):
+                            results = []
 
-                        for _, row in df.iterrows():
-                            response = requests.post(
-                                f"{API_URL}/risk",
-                                json={
-                                    "features": row[required_features].to_dict()
-                                },
-                                timeout=120
-                            )
+                            for _, row in df.iterrows():
+                                response = requests.post(
+                                    f"{API_URL}/risk",
+                                    json={
+                                        "features": row[required_features].to_dict()
+                                    },
+                                    timeout=120
+                                )
 
-                            response.raise_for_status()
-                            results.append(response.json())
+                                response.raise_for_status()
+                                results.append(response.json())
 
-                        predictions = pd.DataFrame(results)
+                            predictions = pd.DataFrame(results)
 
-                    st.markdown("### Prediction Summary")
+                        st.markdown("### Prediction Summary")
 
-                    healthy = int(
-                        (predictions["risk"] == "Healthy").sum()
-                    )
+                        healthy = int(
+                            (predictions["risk"] == "Healthy").sum()
+                        )
 
-                    distressed = int(
-                        (predictions["risk"] == "Distressed").sum()
-                    )
+                        distressed = int(
+                            (predictions["risk"] == "Distressed").sum()
+                        )
 
-                    col1, col2, col3 = st.columns(3)
+                        col1, col2, col3 = st.columns(3)
 
-                    with col1:
-                        st.metric("Total Companies", len(predictions))
+                        with col1:
+                            st.metric("Total Companies", len(predictions))
 
-                    with col2:
-                        st.metric("Healthy", healthy)
+                        with col2:
+                            st.metric("Healthy", healthy)
 
-                    with col3:
-                        st.metric("Distressed", distressed)
+                        with col3:
+                            st.metric("Distressed", distressed)
 
-                    st.markdown("### Risk Distribution")
+                        st.markdown("### Risk Distribution")
 
-                    risk_chart = pd.DataFrame(
-                        {"Companies": [healthy, distressed]},
-                        index=["Healthy", "Distressed"]
-                    )
+                        risk_chart = pd.DataFrame(
+                            {"Companies": [healthy, distressed]},
+                            index=["Healthy", "Distressed"]
+                        )
 
-                    st.bar_chart(risk_chart)
+                        st.bar_chart(risk_chart)
 
-                    st.markdown("### Detailed Predictions")
+                        st.markdown("### Detailed Predictions")
 
-                    st.dataframe(
-                        predictions,
-                        use_container_width=True
-                    )
+                        st.dataframe(
+                            predictions,
+                            use_container_width=True
+                        )
 
-                    st.download_button(
-                        "Download Predictions",
-                        data=predictions.to_csv(index=False),
-                        file_name="finsight_predictions.csv",
-                        mime="text/csv"
-                    )
+                        st.download_button(
+                            "Download Predictions",
+                            data=predictions.to_csv(index=False),
+                            file_name="finsight_predictions.csv",
+                            mime="text/csv"
+                        )
 
-                except requests.exceptions.RequestException:
-                    st.error("Could not connect to the FinSight API.")
+                    except requests.exceptions.RequestException as e:
+                        st.error(f"API Error: {e}")
 
-                except (ValueError, KeyError) as e:
-                    st.error(f"Prediction error: {e}")
+                        if e.response is not None:
+                            st.code(e.response.text)
+
+                    except (ValueError, KeyError) as e:
+                        st.error(f"Prediction error: {e}")
+
+        except Exception as e:
+            st.error(f"CSV processing error: {e}")
